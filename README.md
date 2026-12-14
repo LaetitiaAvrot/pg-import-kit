@@ -15,9 +15,21 @@ It uses the official [postgres](https://hub.docker.com/_/postgres) image and tak
 ## Use it
 
 1. Install [Docker Desktop](https://www.docker.com/products/docker-desktop/) and start it.
-2. Put your `.sql` file in the `dump` folder (only one file).
-3. Double-click `import.cmd`.
-4. Double-click `psql.cmd` for a SQL prompt, or connect from DBeaver or pgAdmin: host `localhost`, port `5433`, user `postgres`, password `postgres`.
+2. Get the kit: click the green **Code** button on this page, then **Download ZIP**, and unzip it anywhere (or `git clone` it).
+3. Open the unzipped `pg-import-kit` folder. It looks like this:
+
+   ```
+   pg-import-kit/
+     dump/          <- the folder for your file, it is already here
+     import.cmd     <- the one you double-click
+     psql.cmd
+     reset.cmd
+     ...
+   ```
+
+4. Copy your `.sql` file into that `dump` folder (only one file in it).
+5. Double-click `import.cmd`.
+6. Double-click `psql.cmd` for a SQL prompt, or connect from DBeaver or pgAdmin: host `localhost`, port `5433`, user `postgres`, password `postgres`.
 
 `reset.cmd` deletes the database. Running `import.cmd` again always starts from an empty database.
 
