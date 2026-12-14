@@ -1,0 +1,41 @@
+# Local Postgres used only to import and explore a dump.
+# Settings live in the .env file next to this one.
+name: pg-import-kit
+
+services:
+  db:
+    image: postgres:${PG_VERSION:-latest}
+    container_name: pg-import-kit-db
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      DB_NAME: ${DB_NAME:-imported}
+      NO_OWNER: ${NO_OWNER:-0}
+      PG_PORT: ${PG_PORT:-5433}
+    ports:
+      # Only reachable from your own PC
+      - "127.0.0.1:${PG_PORT:-5433}:5432"
+    volumes:
+      # Postgres 18 and newer keep their data under /var/lib/postgresql
+      - pgdata:/var/lib/postgresql
+      - ./dump:/dump:ro
+      - ./kit:/kit:ro
+      - ./logs:/logs
+    shm_size: 256mb
+    # Safe speed-ups for a throwaway import
+    command:
+      - postgres
+      - -c
+      - synchronous_commit=off
+      - -c
+      - maintenance_work_mem=256MB
+      - -c
+      - max_wal_size=4GB
+    healthcheck:
+      # Uses TCP on purpose: the temporary server of the first start only listens on the socket
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres"]
+      interval: 3s
+      timeout: 3s
+      retries: 60
+
+volumes:
+  pgdata:

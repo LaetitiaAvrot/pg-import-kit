@@ -1,0 +1,1 @@
+Put your .sql file in this folder (only one file), then double-click import.cmd.

@@ -1,0 +1,110 @@
+TROUBLESHOOTING
+===============
+
+Always start by reading the report printed at the end of import.cmd.
+The full log is in logs\import.log.
+
+
+pg_dump vs pg_dumpall
+---------------------
+pg_dump    : one database. Does NOT contain roles (users) or their passwords.
+             Tables are owned by roles that may not exist here.
+pg_dumpall : the whole server. Contains roles, databases and their data.
+
+The kit detects which one you have:
+- pg_dumpall : it just runs the file. Messages like 'role "postgres" already
+  exists' are normal and ignored.
+- pg_dump    : the kit reads the file, finds every role it mentions (owners,
+  GRANT, REVOKE, default privileges) and creates them first. If some are
+  still missing, the error says so, the role gets created and the import is
+  run again (up to 3 times).
+
+If you do not care who owns what, set NO_OWNER=1 in .env and run
+import.cmd again. All owner and permission statements are skipped.
+
+
+Docker problems
+---------------
+"Docker is not running"
+  Start Docker Desktop and wait for "Engine running".
+
+"port is already allocated" or "address already in use"
+  Another program uses port 5433. Change PG_PORT in .env (for example 5444),
+  then run import.cmd again.
+
+"no space left on device"
+  Docker Desktop disk is full. In Docker Desktop: Settings > Resources, or
+  run:  docker system prune
+  An imported database needs roughly 2 to 3 times the size of the .sql file.
+
+"could not resize shared memory segment"
+  Already set to 256 MB. Raise shm_size in docker-compose.yml.
+
+
+Missing extension
+-----------------
+Error: extension "postgis" is not available (or pg_cron, timescaledb, vector...)
+
+The official postgres image only contains the standard contrib extensions
+(pg_trgm, hstore, uuid-ossp, pgcrypto, citext, ltree, pg_stat_statements...).
+Others need another image. Open docker-compose.yml with Notepad, replace the
+"image:" line, then run reset.cmd and import.cmd.
+
+  postgis        ->  image postgis/postgis
+  pgvector       ->  image pgvector/pgvector
+  timescaledb    ->  image timescale/timescaledb
+  pg_cron        ->  needs a custom image, ask me
+
+Pick a tag for Postgres 18 or higher on the image's Docker Hub page. Those
+images are built on the official one, so everything else keeps working.
+
+
+Encoding
+--------
+- The kit already converts UTF-16 and UTF-8-with-BOM files. These appear when
+  a dump was created in PowerShell with the > sign. Better export with
+  pg_dump -f dump.sql instead of >.
+- 'invalid byte sequence for encoding "UTF8"' means the file is not UTF-8
+  (often Windows-1252 / LATIN1). Convert it once, in PowerShell:
+    Get-Content dump.sql -Encoding Default | Set-Content dump_utf8.sql -Encoding utf8
+  then replace the file in the dump folder.
+
+
+Tablespaces
+-----------
+Error: directory "/something" does not exist  (CREATE TABLESPACE) and later
+errors about tablespace. Easiest: remove the "TABLESPACE name" parts from the
+dump. In PowerShell, from the dump folder:
+    (Get-Content dump.sql) -replace ' TABLESPACE [^ ;]+','' | Set-Content dump_new.sql -Encoding utf8
+Delete the old file from the dump folder (only one file allowed).
+
+
+Locale
+------
+Error: invalid locale name "English_United States.1252" (dump from a Windows
+server) or a locale that does not exist in the image. Remove or change the
+LC_COLLATE / LC_CTYPE / LOCALE settings in the CREATE DATABASE lines to
+'en_US.utf8' or 'C.UTF-8'.
+
+
+Password
+--------
+A pg_dumpall file can set the password of the postgres user to the one of the
+source server. import.cmd and psql.cmd are not affected (no password needed
+inside the container). Only external tools are. To reset it, double-click
+psql.cmd and run:
+    \password postgres
+
+
+Versions
+--------
+The image is postgres:latest (currently 19). A newer Postgres reads dumps from
+older ones. The other way around (dump from a newer server than the image)
+can give "unrecognized configuration parameter" or syntax errors. Keep
+PG_VERSION=latest, or use 18 or higher.
+
+
+Send me this when stuck
+-----------------------
+1. logs\import.log (zip it if it is huge, or just the first 100 errors)
+2. The first 20 lines of your dump file (to see how it was made)
